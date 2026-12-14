@@ -12,6 +12,7 @@ docker compose up --build
 
 ~~~bash
 docker compose ps -a
+# web должен быть healthy, init — Exited (0)
 curl --fail http://localhost:3044/api/health
 docker compose logs --tail=60 api worker
 docker compose down

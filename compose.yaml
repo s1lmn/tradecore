@@ -57,6 +57,20 @@ services:
     build: ./web
     environment:
       TC_API_INTERNAL: http://api:8044
+    # Readiness is end-to-end: require the standalone server and its API rewrite.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3044/api/health', {signal: AbortSignal.timeout(2500)})
+          .then(async r => { if (!r.ok || (await r.json()).status !== 'ok') process.exitCode = 1; })
+          .catch(() => { process.exitCode = 1; })
+      start_period: 3s
+      interval: 2s
+      timeout: 4s
+      retries: 25
     ports: ["127.0.0.1:3044:3044"]
     networks: [private,console]
     security_opt: ["no-new-privileges:true"]
