@@ -1,0 +1,14 @@
+{
+  "products": {
+    "entity": "Catalog_Номенклатура",
+    "fields": {"external_id": "Ref_Key", "name": "Description", "sku": "Артикул"}
+  },
+  "orders": {
+    "entity": "Document_ЗаказКлиента",
+    "fields": {"external_id": "Ref_Key", "number": "Number", "date": "Date", "amount": "СуммаДокумента"}
+  },
+  "stock": {
+    "entity": "InformationRegister_ДемоОстатки",
+    "fields": {"product_id": "Номенклатура_Key", "warehouse_id": "Склад_Key", "quantity": "Количество"}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "products": 10,
+  "orders": 3,
+  "inserted_products": 0,
+  "inserted_orders": 0,
+  "opening_stock": 155,
+  "mode": "Local real",
+  "product_id": 10,
+  "field": "regular_price",
+  "before": "449.90",
+  "target": "449.90",
+  "read_back": "449.90",
+  "write": false
+}

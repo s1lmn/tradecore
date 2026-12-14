@@ -1,0 +1,70 @@
+name: tradecore
+x-app: &app
+  build: .
+  image: tradecore-api:local
+  environment:
+    DATABASE_URL: postgresql://tradecore:local_fixture@db:5432/tradecore_demo
+    REDIS_URL: redis://redis:6379/0
+    APP_MODE: ${APP_MODE:-local}
+    APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3044}
+  networks: [private]
+  security_opt: ["no-new-privileges:true"]
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tradecore
+      POSTGRES_PASSWORD: local_fixture
+      POSTGRES_DB: tradecore_demo
+    volumes: [demo-db:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U tradecore -d tradecore_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server","--save","","--appendonly","no"]
+    networks: [private]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 25
+  init:
+    <<: *app
+    command: ["python","-m","api.seed"]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *app
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8044/health',timeout=3)"]
+      interval: 4s
+      timeout: 5s
+      retries: 25
+  worker:
+    <<: *app
+    command: ["python","-m","api.worker"]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: on-failure
+  web:
+    build: ./web
+    environment:
+      TC_API_INTERNAL: http://api:8044
+    ports: ["127.0.0.1:3044:3044"]
+    networks: [private,console]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  demo-db:
+networks:
+  private:
+    internal: true
+  console:

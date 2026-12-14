@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!api/
+!api/*.py
+!migrations/
+!migrations/*.sql
+!scripts/
+!scripts/*.py
+!examples/
+!examples/*.csv
+!examples/*.json
+**/__pycache__
+*.pyc

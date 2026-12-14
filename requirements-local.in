@@ -1,0 +1,4 @@
+-r requirements.in
+pgserver==0.1.4
+redislite==6.2.912183
+setuptools==84.2.1

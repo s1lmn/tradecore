@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+<defs>
+  <linearGradient id="body" x1="0" y1="1" x2="1" y2="0">
+    <stop stop-color="#09231c"/><stop offset=".45" stop-color="#285946"/><stop offset=".75" stop-color="#2d5948"/><stop offset="1" stop-color="#17372e"/>
+  </linearGradient>
+  <linearGradient id="metal" x1="0" x2="1" y1="0" y2="0">
+    <stop stop-color="#abb9bb"/><stop offset=".4" stop-color="#edf6ef"/><stop offset=".88" stop-color="#c9d6d3"/><stop offset="1" stop-color="#8ba297"/>
+  </linearGradient>
+  <g id="plug">
+    <rect x="-40" y="-139" width="80" height="106" rx="19" fill="url(#metal)" stroke="#839789" stroke-width="3"/>
+    <path d="M-29 -123h58" stroke="#79948a" stroke-width="5" stroke-linecap="round"/>
+    <rect x="-59" y="-68" width="118" height="156" rx="29" fill="url(#body)"/>
+    <path d="M-19 3 0 -8 19 3 0 14ZM-19 8 -2 18v16l-17-10ZM2 18l17-10v16L2 34Z" fill="#d1fa82"/>
+    <rect x="-32" y="82" width="64" height="44" rx="12" fill="#173a2e"/>
+    <path d="M-26 99H26M-26 107H26M-26 115H26" stroke="#315644" stroke-width="3"/>
+  </g>
+  <path id="cord" d="M264 267 v160 C264 740 599 700 599 460 C599 349 514 340 419 402 C251 514 449 708 449 489 V265"/>
+</defs>
+<rect width="800" height="800" fill="#edf2e9"/>
+<circle cx="427" cy="408" r="309" fill="#d4f79b"/>
+<g transform="rotate(-32 400 400)">
+  <use href="#cord" fill="none" stroke="#95b089" stroke-width="52" transform="translate(-8 14)" opacity=".35"/>
+  <use href="#cord" fill="none" stroke="#123228" stroke-width="46"/>
+  <use href="#cord" fill="none" stroke="#305848" stroke-width="23"/>
+  <use href="#cord" fill="none" stroke="#4f765b" stroke-width="7" stroke-dasharray="4 5"/>
+  <use href="#plug" x="264" y="210"/><use href="#plug" x="449" y="207"/>
+</g>
+</svg>

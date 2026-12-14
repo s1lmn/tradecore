@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Локальная ERP-лаборатория: конкурирующие резервы, сравнение прайсов, приёмка, тестовая оплата, FIFO и настоящий WooCommerce.">
+<title>TradeCore · Заказы, закупки и склад</title>
+<style>
+*{box-sizing:border-box}
+:root{--navy:#123450;--teal:#00696c;--orange:#ffa754;--line:#d5d9d8;--muted:#526471;font:16px/1.55 system-ui,sans-serif;color:var(--navy);background:#f5f4ef}
+body,h1,h2,p,figure{margin:0}
+a{color:var(--teal);text-underline-offset:.23em}
+a:hover{text-decoration-thickness:.15em}
+a:focus-visible,video:focus-visible{outline:3px solid #ed8529;outline-offset:4px}
+header{color:white;background:var(--navy)}
+nav,main,footer{max-width:1180px;margin:auto;padding-inline:30px}
+nav{display:flex;align-items:center;gap:22px;min-height:60px;font-size:14px}
+nav a{color:white}
+nav strong{margin-right:auto;font-size:20px;letter-spacing:-.035em}
+nav strong:before{content:"";display:inline-block;width:9px;height:16px;background:var(--orange);margin-right:9px;vertical-align:-1px}
+main{margin-block:32px 52px}
+h1,h2{line-height:1.25;letter-spacing:-.025em}
+h1{font-size:clamp(27px,3.1vw,40px)}
+h2{font-size:clamp(20px,2.2vw,25px);margin-bottom:12px}
+p{max-width:78ch}
+h1+p{margin-block:14px 24px}
+figure{background:white;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+figure a{display:block}
+img,video{display:block;width:100%;height:auto}
+video{aspect-ratio:8/5;background:var(--navy)}
+figcaption{font-size:14px;padding:12px 16px;border-top:1px solid var(--line)}
+small,footer,figcaption{color:var(--muted)}
+section{padding-top:26px;margin-top:28px;border-top:1px solid #c4cecb}
+.pair,.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px}
+.gallery{grid-template-columns:minmax(0,1fr) minmax(200px,25%)}
+.gallery>div{display:grid;gap:16px}
+ul{padding-left:1.2rem;max-width:78ch}
+li{padding:.22rem 0}
+li::marker{color:var(--teal)}
+pre{color:white;background:var(--navy);padding:14px 16px;overflow:auto;border-left:4px solid var(--orange);font-size:14px}
+footer{margin-block:24px;font-size:14px}
+@media(max-width:760px){
+nav,main,footer{padding-inline:16px}
+nav{gap:13px;font-size:13px}
+nav strong{font-size:18px}
+.pair,.gallery{grid-template-columns:minmax(0,1fr)}
+.gallery>figure{width:min(100%,375px);margin:auto}
+main{margin-top:22px}
+}
+</style>
+</head>
+<body>
+<header><nav aria-label="Ссылки на странице"><strong>TradeCore</strong><a href="#film">Видео</a><a href="#run">Запуск</a><a href="https://github.com/s1lmn/tradecore">GitHub</a></nav></header>
+<main>
+<h1>Два заказа на последний товар</h1>
+<p>Интернет-магазин и маркетплейсы используют общие остатки. Если товар забронирован, второй покупатель не должен получить подтверждение отгрузки. В TradeCore оператор видит дефицит, сравнивает закупочные цены и возвращается к заказу после приёмки.</p>
+<figure><a href="images/overview.png"><img src="images/overview.png" width="1440" height="960" alt="Журнал последних заказов с очередью проблем, минимальными остатками и сводкой по каналам"></a>
+<figcaption>Vector Trade — учебная компания. В этой базе два склада, 200 SKU, пять поставщиков и 500 заказов. Все суммы вымышлены.</figcaption></figure>
+<section id="film">
+<h2>Две записи экрана</h2>
+<div class="pair">
+<figure><video controls muted playsinline preload="metadata" src="video/tradecore.mp4" poster="images/margin.png" aria-label="От конкурирующих резервов до маржи"></video>
+<figcaption><a href="video/tradecore.mp4">Работа оператора</a>. Последняя единица, закупка, оплата и отгрузка. Русские пояснения встроены в видео.</figcaption></figure>
+<figure><video controls muted playsinline preload="metadata" src="video/woocommerce.mp4" poster="video/woocommerce-poster.jpg" aria-label="Фактическое изменение цены в локальном WooCommerce"></video>
+<figcaption><a href="video/woocommerce.mp4">WooCommerce REST v3</a>. В собственном локальном магазине меняется только цена WC-001. Повторное чтение подтверждает запись.</figcaption></figure>
+</div>
+</section>
+<section><h2>Что показали проверки</h2>
+<div class="gallery">
+<div><ul>
+<li>Из двух одновременных попыток резерва успешна одна. Доступный остаток равен нулю, второй заказ в очереди дефицита.</li>
+<li>Повторный импорт 500 заказов и 20 одинаковых уведомлений не добавил ни заказа, ни оплаты.</li>
+<li>Для WEB-0500 после FIFO, доставки, комиссии и оценки налога остаётся 256,20 ₽. После возврата — минус 149,70 ₽: комиссия и доставка не возмещаются.</li>
+<li>В локальном WooCommerce импортированы 10 товаров и три заказа. При повторе нет повторной записи цены или дубликатов документов.</li>
+</ul>
+<figure><a href="images/purchase.png"><img loading="lazy" src="images/purchase.png" width="1440" height="960" alt="Сравнение пяти предложений с курсами, доставкой и MOQ"></a>
+<figcaption>Самая низкая цена единицы не всегда даёт самый маленький чек закупки.</figcaption></figure>
+<p>Проверены 18 тестов Python, отдельный обмен с WordPress и браузерный проход по восьми разделам. Сервисы 1С, МойСклад, Ozon, Wildberries и ЮKassa представлены симуляторами и клиентами с контрактными тестами. Их удалённые кабинеты не подключались.</p>
+</div>
+<figure><a href="images/mobile.png"><img loading="lazy" src="images/mobile.png" width="375" height="812" alt="Обзор на экране шириной 375 пикселей"></a>
+<figcaption>На телефоне видны номер, канал, сумма и состояние заказа.</figcaption></figure>
+</div>
+</section>
+<section id="run">
+<h2>Запуск на своём компьютере</h2>
+<p>Скачайте исходники из <a href="https://github.com/s1lmn/tradecore">репозитория</a>. Откройте терминал в папке проекта. На Linux x86-64 с Python 3.12 и Node 24 проверена команда:</p>
+<pre><code>./scripts/local.sh</code></pre>
+<p>После запуска откройте <a href="http://localhost:3044">localhost:3044</a>. Войдите администратором и проверьте заказы WEB-0500 и WEB-0499. Для обзора без изменений выберите наблюдателя. Внешние ключи не нужны.</p>
+</section>
+<section lang="en"><h2>TradeCore · inventory and purchasing lab</h2><p>Two orders compete for the last unit. A PostgreSQL transaction protects the reservation. The operator resolves a shortage, receives a purchase, checks a simulated payment and inspects FIFO margins. A separate local WooCommerce installation confirms a real API round trip. No production stores or live payments are involved.</p></section>
+</main>
+<footer>Next.js · TypeScript · FastAPI · PostgreSQL · Redis · WooCommerce</footer>
+<script>
+for (const video of document.querySelectorAll("video")) {
+  if (!video.canPlayType('video/mp4; codecs="avc1.42E01E"')) {
+    const link = document.createElement("a");
+    const poster = document.createElement("img");
+    poster.src = video.poster;
+    poster.alt = video.getAttribute("aria-label") + " · скачать MP4";
+    link.href = video.src;
+    link.download = video.src.split("/").pop();
+    link.append(poster);
+    video.replaceWith(link);
+  }
+}
+</script>
+</body>
+</html>

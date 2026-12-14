@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 111
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","B"]
+ignore = ["E741"]
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+ignore_missing_imports = true
+disallow_untyped_defs = false
+warn_unused_ignores = true
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]

@@ -1,0 +1,21 @@
+TradeCore — native lab, 2026-12-14
+$ pytest -q
+..................                                                       [100%]
+18 passed, 1 warning in 43.52s
+
+$ ./scripts/local.sh --check (summary)
+PASS frontend proxy + API: 500 orders, 200 products
+
+$ python -m scripts.e2e --screenshots
+PASS: last unit, exception, compare 5 offers, approve and receive
+PASS: cancellation, mismatch, payment, FIFO, return and refund
+PASS: CSV upload, catalog, async 429, mapping, reconciliation, export
+PASS: digital order, all 8 sections at 375 px, operator + viewer controls
+PASS: no failed responses or unhandled browser errors, Chromium 141.0.7390.37
+
+$ ruff format --check api scripts tests
+24 files already formatted
+$ ruff check api scripts tests
+All checks passed!
+$ mypy api scripts
+Success: no issues found in 20 source files

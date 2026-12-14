@@ -1,0 +1,4 @@
+supplier_id,sku,price,currency,freight,moq,lead_days,as_of
+S1,VT-001,430,RUB,45,1,3,2026-12-15
+S2,VT-001,29,CNY,2,10,14,2026-12-15
+S3,VT-001,5,USD,0.2,3,6,2026-12-15
