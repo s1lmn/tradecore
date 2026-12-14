@@ -3,7 +3,7 @@
   "info": {
     "title": "TradeCore · Vector Trade",
     "description": "Single-tenant commerce operations. Local demo uses synthetic data only. Use /session/login and X-CSRF-Token for writes.",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "paths": {
     "/health": {
@@ -269,6 +269,45 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Move"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stock/transfers": {
+      "post": {
+        "tags": [
+          "Warehouse"
+        ],
+        "summary": "Transfer Stock",
+        "operationId": "transfer_stock_stock_transfers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transfer"
               }
             }
           },
@@ -2035,6 +2074,54 @@
           "source"
         ],
         "title": "Sync"
+      },
+      "Transfer": {
+        "properties": {
+          "sku": {
+            "type": "string",
+            "pattern": "^[A-Z0-9-]{1,40}$",
+            "title": "Sku"
+          },
+          "warehouse": {
+            "type": "string",
+            "enum": [
+              "N",
+              "S"
+            ],
+            "title": "Warehouse"
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "N",
+              "S"
+            ],
+            "title": "Destination"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "request_key": {
+            "type": "string",
+            "maxLength": 76,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9.:_-]+$",
+            "title": "Request Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sku",
+          "warehouse",
+          "destination",
+          "quantity",
+          "request_key"
+        ],
+        "title": "Transfer"
       },
       "ValidationError": {
         "properties": {

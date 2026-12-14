@@ -51,6 +51,8 @@ const ru = {
     import: "Заказ принят",
     receipt: "Приход",
     inventory: "Инвентаризация",
+    transfer_in: "Перемещение · приход",
+    transfer_out: "Перемещение · расход",
     reserve: "Резерв",
     release: "Снятие резерва",
     cancel: "Отмена",

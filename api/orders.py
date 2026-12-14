@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from .db import DB, audit, conflict, digest, money, record, records, require
-from .schemas import Mapping, Move, Order
+from .schemas import Mapping, Move, Order, Transfer
 
 
 def map_product(db: DB, actor: str, item: Mapping) -> dict:
@@ -123,26 +123,75 @@ def movement(
     return entry["id"]
 
 
-def consume(db: DB, sku: str, warehouse: str, quantity: int, order_id: int | None = None) -> Decimal:
+def take_fifo(db: DB, sku: str, warehouse: str, quantity: int) -> list[tuple[int, int, Decimal]]:
+    """Debit layers in order. Caller already holds the SKU lock until commit."""
     layers = records(
         db,
         """SELECT id,qty_left,unit_cost FROM cost_layer WHERE sku=%s AND warehouse=%s
                           AND qty_left>0 ORDER BY id FOR UPDATE""",
         (sku, warehouse),
     )
-    cost = Decimal(0)
+    portions: list[tuple[int, int, Decimal]] = []
     left = quantity
     for layer in layers:
         qty = min(left, layer["qty_left"])
         db.execute("UPDATE cost_layer SET qty_left=qty_left-%s WHERE id=%s", (qty, layer["id"]))
-        if order_id:
-            db.execute("INSERT INTO allocation VALUES(%s,%s,%s,%s)", (layer["id"], order_id, sku, qty))
+        portions.append((layer["id"], qty, layer["unit_cost"]))
         left -= qty
-        cost += qty * layer["unit_cost"]
         if not left:
             break
     require(not left, "Нарушен баланс FIFO. Остановите операции и сверьте склад.")
-    return money(cost)
+    return portions
+
+
+def consume(db: DB, sku: str, warehouse: str, quantity: int, order_id: int | None = None) -> Decimal:
+    portions = take_fifo(db, sku, warehouse, quantity)
+    if order_id:
+        for layer_id, qty, _ in portions:
+            db.execute("INSERT INTO allocation VALUES(%s,%s,%s,%s)", (layer_id, order_id, sku, qty))
+    return money(sum(qty * unit_cost for _, qty, unit_cost in portions))
+
+
+def transfer(db: DB, actor: str, item: Transfer) -> dict:
+    """Move free stock without inventing a purchase price or blending FIFO layers."""
+    src, dst, sku, qty = item.warehouse, item.destination, item.sku, item.quantity
+    require(src != dst, "Выберите разные склады", 422)
+    product = record(db, "SELECT digital FROM product WHERE sku=%s FOR UPDATE", (sku,))
+    require(not product["digital"], "У цифрового товара нет склада")
+    key = "transfer:" + item.request_key
+    fp = digest(item.model_dump_json())
+    old = db.execute(
+        """SELECT a.id,a.request_fingerprint,b.id AS incoming_id,b.cost_delta AS cost
+         FROM stock_movement a JOIN stock_movement b ON b.event_key=%s WHERE a.event_key=%s""",
+        (key + ":in", key + ":out"),
+    ).fetchone()
+    if old:
+        require(old.pop("request_fingerprint") == fp, "Ключ уже привязан к другому перемещению")
+        return {**old, "duplicate": True}
+    require(balance(db, sku, src)["available"] >= qty, "Свободного остатка не хватает. Резерв не перемещён.")
+    portions = take_fifo(db, sku, src, qty)
+    cost = money(sum(count * price for _, count, price in portions))
+    out_id = movement(db, src, sku, "transfer_out", -qty, 0, -cost, key + ":out", actor, fingerprint=fp)
+    in_id = movement(db, dst, sku, "transfer_in", qty, 0, cost, key + ":in", actor, fingerprint=fp)
+    for _, count, price in portions:
+        db.execute(
+            "INSERT INTO cost_layer(sku,warehouse,qty_left,unit_cost,movement_id) VALUES(%s,%s,%s,%s,%s)",
+            (sku, dst, count, price, in_id),
+        )
+    audit(
+        db,
+        actor,
+        "transfer",
+        sku,
+        origin=src,
+        destination=dst,
+        quantity=qty,
+        cost=cost,
+        outgoing_id=out_id,
+        incoming_id=in_id,
+        source_layers=portions,
+    )
+    return {"id": out_id, "incoming_id": in_id, "cost": cost, "duplicate": False}
 
 
 def receipt(db: DB, actor: str, move: Move, source: str = "TradeCore") -> dict:

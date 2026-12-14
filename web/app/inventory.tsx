@@ -424,6 +424,108 @@ export function SkuSheet({ sku }: { sku: string }) {
     </>
   );
 }
+function TransferSheet({
+  initial,
+}: {
+  initial: Extract<Sheet, { kind: "intake" }>;
+}) {
+  const { mutate, busy, open } = useOps();
+  const [key] = useState(freshKey);
+  const [sku, setSku] = useState(initial.sku ?? "VT-001");
+  const [warehouse, setWarehouse] = useState(initial.warehouse ?? "N");
+  const [units, setUnits] = useState("1");
+  const destination = warehouse === "N" ? "S" : "N";
+  const { data, fallback } = useData<Stock[]>("/stock");
+  if (!data) return fallback;
+  const source = data.find((s) => s.sku === sku && s.warehouse === warehouse);
+  const target = data.find((s) => s.sku === sku && s.warehouse === destination);
+  const quantity = Number(units);
+  const valid =
+    source &&
+    target &&
+    Number.isInteger(quantity) &&
+    quantity > 0 &&
+    quantity <= Math.min(10000, source.available);
+  async function submit() {
+    if (
+      !valid ||
+      busy ||
+      !window.confirm(
+        `Переместить ${sku}, ${quantity} шт.: ${wh(warehouse)} → ${wh(destination)}?`,
+      )
+    )
+      return;
+    const result = await mutate(
+      "/stock/transfers",
+      { sku, warehouse, destination, quantity, request_key: key },
+      "Перемещение проведено",
+    );
+    if (result) open({ kind: "sku", sku });
+  }
+  return (
+    <>
+      <p>
+        Оба склада изменятся одновременно. Стоимость каждой партии сохранится,
+        резервы останутся на месте.
+      </p>
+      <form
+        className="form-grid"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <label>
+          Артикул
+          <input
+            required
+            value={sku}
+            maxLength={40}
+            onChange={(e) => setSku(e.target.value.trim().toUpperCase())}
+          />
+        </label>
+        <label>
+          Переместить, шт.
+          <input
+            type="number"
+            required
+            min={1}
+            max={Math.min(10000, source?.available ?? 0)}
+            value={units}
+            onChange={(e) => setUnits(e.target.value)}
+          />
+        </label>
+        <label>
+          Откуда
+          <select
+            value={warehouse}
+            onChange={(e) => setWarehouse(e.target.value)}
+          >
+            <WarehouseOptions />
+          </select>
+        </label>
+        <label>
+          Куда
+          <input readOnly value={wh(destination)} />
+        </label>
+        <div
+          className={valid ? "callout full" : "callout warning full"}
+          aria-live="polite"
+        >
+          {!source || !target
+            ? "Нужен артикул складского товара."
+            : !valid
+              ? `Доступно: ${source.available} шт. В резерве: ${source.reserved} шт.`
+              : `Свободно после операции: ${wh(warehouse)} — ${source.available - quantity} шт., ${wh(destination)} — ${target.available + quantity} шт.`}
+        </div>
+        <button className="primary full" disabled={!valid || busy}>
+          Переместить товар
+        </button>
+      </form>
+    </>
+  );
+}
+
 export function IntakeSheet({
   initial,
 }: {
@@ -465,57 +567,71 @@ export function IntakeSheet({
       <Tabs
         value={kind}
         set={set}
-        items={{ receipt: "Приход", inventory: "Инвентаризация" }}
-      />
-      <p>
-        {kind === "receipt"
-          ? "Приход открывает новую партию FIFO."
-          : "Введите итоговое количество на складе, включая резерв. Убыль спишется из старейших партий; для излишка нужна стоимость единицы."}
-      </p>
-      <form
-        className="form-grid"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit(new FormData(e.currentTarget));
+        items={{
+          receipt: "Приход",
+          transfer: "Перемещение",
+          inventory: "Инвентаризация",
         }}
-      >
-        <label>
-          Артикул
-          <input name="sku" required defaultValue={initial.sku ?? "VT-001"} />
-        </label>
-        <label>
-          Склад
-          <select name="warehouse" defaultValue={initial.warehouse}>
-            <WarehouseOptions />
-          </select>
-        </label>
-        <label>
-          {kind === "receipt" ? "Поступило, шт." : "Насчитано, шт."}
-          <input
-            name="quantity"
-            type="number"
-            min={kind === "receipt" ? 1 : 0}
-            max={10000}
-            required
-            defaultValue="5"
-          />
-        </label>
-        <label>
-          Цена единицы, ₽
-          <input
-            name="cost"
-            type="number"
-            min={kind === "receipt" ? 0.01 : 0}
-            step="0.01"
-            required
-            defaultValue="500"
-          />
-        </label>
-        <button className="primary full" disabled={busy}>
-          <ScanLine size={16} />
-          Провести движение
-        </button>
-      </form>
+      />
+      {kind === "transfer" ? (
+        <TransferSheet initial={initial} />
+      ) : (
+        <>
+          <p>
+            {kind === "receipt"
+              ? "Приход открывает новую партию FIFO."
+              : "Введите итоговое количество на складе, включая резерв. Убыль спишется из старейших партий; для излишка нужна стоимость единицы."}
+          </p>
+          <form
+            className="form-grid"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit(new FormData(e.currentTarget));
+            }}
+          >
+            <label>
+              Артикул
+              <input
+                name="sku"
+                required
+                defaultValue={initial.sku ?? "VT-001"}
+              />
+            </label>
+            <label>
+              Склад
+              <select name="warehouse" defaultValue={initial.warehouse}>
+                <WarehouseOptions />
+              </select>
+            </label>
+            <label>
+              {kind === "receipt" ? "Поступило, шт." : "Насчитано, шт."}
+              <input
+                name="quantity"
+                type="number"
+                min={kind === "receipt" ? 1 : 0}
+                max={10000}
+                required
+                defaultValue="5"
+              />
+            </label>
+            <label>
+              Цена единицы, ₽
+              <input
+                name="cost"
+                type="number"
+                min={kind === "receipt" ? 0.01 : 0}
+                step="0.01"
+                required
+                defaultValue="500"
+              />
+            </label>
+            <button className="primary full" disabled={busy}>
+              <ScanLine size={16} />
+              Провести движение
+            </button>
+          </form>
+        </>
+      )}
     </>
   );
 }

@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from . import procurement, reports, sync
 from .auth import COOKIE, Admin, Operator, Unit, Viewer, public, role, signin
 from .db import audit, digest, record, records, require
-from .orders import import_order, map_product, receipt, transition
+from .orders import import_order, map_product, receipt, transfer, transition
 from .payments import process, simulate
 from .schemas import (
     Batch,
@@ -28,12 +28,13 @@ from .schemas import (
     ResetDemo,
     Simulator,
     Sync,
+    Transfer,
 )
 from .seed import reset, seed
 
 app = FastAPI(
     title="TradeCore · Vector Trade",
-    version="1.0.0",
+    version="1.1.0",
     description="Single-tenant commerce operations. Local demo uses synthetic data only. Use /session/login and X-CSRF-Token for writes.",
 )
 
@@ -177,6 +178,16 @@ def movement(item: Move, db: Unit, user: Operator):
     )
     require(item.request_key.startswith("ui-"), "Префикс ключа: ui-", 422)
     return receipt(db, user["username"], item)
+
+
+@app.post("/stock/transfers", tags=["Warehouse"])
+def transfer_stock(item: Transfer, db: Unit, user: Operator):
+    require(
+        record(db, "SELECT owner_stock FROM settings FOR SHARE")["owner_stock"] == "TradeCore",
+        "Остатком владеет ERP",
+    )
+    require(item.request_key.startswith("ui-"), "Префикс ключа: ui-", 422)
+    return transfer(db, user["username"], item)
 
 
 @app.get("/orders", tags=["Sales"])

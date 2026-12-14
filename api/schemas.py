@@ -39,6 +39,14 @@ class Move(Model):
     request_key: Key
 
 
+class Transfer(Model):
+    sku: SKU
+    warehouse: Warehouse
+    destination: Warehouse
+    quantity: Qty
+    request_key: Key
+
+
 class Item(Model):
     external_product_id: Key
     qty: Qty
