@@ -1,6 +1,6 @@
 # TradeCore · Commerce operations lab
 
-**[Open the public demo](https://egor-ivanov-demo-lab.s1lm3n.chatgpt.site/tradecore/index.html)** · Synthetic data, browser-local reset, no connection to production systems.
+**[Interactive demo files](public-demo/).** Serve `public-demo/` locally or copy it to your static website. Uses synthetic data and resets on reload.
 
 A single-tenant inventory and purchasing demo for a fictional seller. **Two orders race for the last unit.** One acquires a PostgreSQL-backed reservation; the other enters an exception queue. Compare landed supplier quotes, approve a purchase, receive stock, verify a simulated payment and inspect the FIFO contribution of each line.
 
