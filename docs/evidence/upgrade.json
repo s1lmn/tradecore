@@ -1,0 +1,40 @@
+{
+  "baseline": "f4a6a1b195f84a48f10768546e47d19f9698af51",
+  "postgresql": "16.2",
+  "checks": [
+    "Upgraded original 5-migration seed twice; 500 orders and 6 other ledger tables/views matched bytewise row checksums, and original purchase retained all prior fields",
+    "Legacy PO re-use required manual reconciliation; no new purchase lines",
+    "8 simultaneous deliveries of one request returned one PO and a single MOQ-12 line",
+    "Quantity 2 in place of 1 failed with 409 despite both rounding up to the same 12-unit MOQ"
+  ],
+  "checksums_before_and_after": {
+    "sales_order": {
+      "n": 500,
+      "md5": "60ea2355d8c01bd61388bb1c7e476930"
+    },
+    "purchase_line": {
+      "n": 1,
+      "md5": "cdab0bb463605bdcdf0b58866aa5da93"
+    },
+    "stock_movement": {
+      "n": 1220,
+      "md5": "3d5fa24423cc72f5397ed5ef8e0eb2f5"
+    },
+    "balances": {
+      "n": 390,
+      "md5": "fe8daf7a03e6fbae9ed39f1b105cee4c"
+    },
+    "allocation": {
+      "n": 352,
+      "md5": "b59b2d0f30f14b081f089a7a62c2d24d"
+    },
+    "payment": {
+      "n": 386,
+      "md5": "75a5e5292f997a401fce8038b8276616"
+    },
+    "refund": {
+      "n": 1,
+      "md5": "d9b3cf2b932d8acfc319ebc58dbba5b0"
+    }
+  }
+}

@@ -17,3 +17,7 @@
 | Общие | api/auth.py, api/main.py, scripts/local.sh, compose.yaml, workflow verify.yml | серверные роли, CSRF, публичный режим, подтверждённый сброс, сборка, Chromium 375/1440 |
 
 Основные pytest-сценарии: [tests/test_acceptance.py](tests/test_acceptance.py) и [tests/test_adapters.py](tests/test_adapters.py). Реальный A5 запускается отдельно: [инструкция](docs/WOOCOMMERCE.md). Остальные проверки не ходят во внешние магазины.
+
+## Дополнительная проверка от 15 декабря
+
+TC-04: отпечаток команды закупки и конкурирующие повторы — [pytest](tests/test_acceptance.py). TC-05/07: [повтор WooCommerce](docs/evidence/woo-fresh-replay.json) и [защита от устаревшей цены](tests/test_adapters.py). Безопасная витрина: [три статических файла](public-demo/) и [тест Playwright](tests/public_demo.py).

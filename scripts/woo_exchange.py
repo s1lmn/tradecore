@@ -83,7 +83,9 @@ def import_snapshot(db: DB, products: list[dict], orders: list[dict]) -> dict:
 def run(woo: LocalWoo, price: Decimal) -> dict:
     woo.verify()
     products, orders = woo.page("products").items, woo.page("orders").items
-    first = next(p for p in products if p["sku"] == "WC-001")
+    first = next((p for p in products if p.get("sku") == "WC-001"), None)
+    if first is None:
+        raise ValueError("Нет WC-001 в локальном каталоге: проверьте фикстуры")
     pid = first["id"]
     with connect() as db:
         require(
@@ -97,14 +99,15 @@ def run(woo: LocalWoo, price: Decimal) -> dict:
             "Для импорта владельцем остатков и цены должен быть TradeCore",
         )
         report = import_snapshot(db, products, orders)
-        current = record(db, "SELECT price FROM product WHERE sku='WC-001' FOR UPDATE")["price"]
+        item = record(db, "SELECT price,version FROM product WHERE sku='WC-001' FOR UPDATE")
+        current = item["price"]
         require(current == money(first["regular_price"]), "Внешняя цена уже изменилась; нужна сверка")
         audit(db, "woo-lab", "woo_intent", "WC-001", old=current, target=price)
     # A failed write may have succeeded. No blind replays: check the remote value first.
     before = money(woo.product(pid)["regular_price"])
     require(before == current, "Конфликт цены Woo")
     if before != price:
-        woo.set_price(pid, str(price))
+        woo.set_price(pid, str(price), expected=before)
     remote = woo.product(pid)
     require(money(remote["regular_price"]) == price, "Запись не подтверждена; нужна сверка")
     with connect() as db:
@@ -112,14 +115,15 @@ def run(woo: LocalWoo, price: Decimal) -> dict:
             record(db, "SELECT owner_price FROM settings FOR SHARE")["owner_price"] == "TradeCore",
             "Изменились права владельца; нужна сверка",
         )
-        local = record(db, "SELECT price FROM product WHERE sku='WC-001' FOR UPDATE")["price"]
-        require(local == before, "Локальная цена изменилась, нужна сверка")
-        db.execute(
-            """UPDATE product SET price=%s,version=version+1,source='TradeCore',
-           source_version=%s,updated_at=now() WHERE sku='WC-001'""",
-            (price, remote["date_modified_gmt"]),
-        )
+        local = record(db, "SELECT price,version FROM product WHERE sku='WC-001' FOR UPDATE")
+        require(local == item, "Локальная карточка изменилась, нужна сверка")
+        # A read-only replay must not invalidate an unrelated sync preview.
         if before != price:
+            db.execute(
+                """UPDATE product SET price=%s,version=version+1,source='TradeCore',
+                   source_version=%s,updated_at=now() WHERE sku='WC-001'""",
+                (price, remote["date_modified_gmt"]),
+            )
             db.execute("INSERT INTO price_history(sku,price,source) VALUES('WC-001',%s,'TradeCore')", (price,))
         report.update(
             {
@@ -130,6 +134,8 @@ def run(woo: LocalWoo, price: Decimal) -> dict:
                 "target": str(price),
                 "read_back": str(remote["regular_price"]),
                 "write": before != price,
+                "local_version_before": item["version"],
+                "local_version_after": record(db, "SELECT version FROM product WHERE sku='WC-001'")["version"],
             }
         )
         audit(db, "woo-lab", "woo_read_back", "WC-001", **report)

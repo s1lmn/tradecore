@@ -60,6 +60,8 @@ jobs:
           mypy api scripts
           npm --prefix web run lint
           npm --prefix web run check
+      - name: Browser-only portfolio model
+        run: python -m tests.public_demo
       - name: PostgreSQL and connector tests
         run: pytest -q
       - name: Next production build

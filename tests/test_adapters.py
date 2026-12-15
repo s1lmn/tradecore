@@ -1,6 +1,7 @@
 """Contract tests use a memory transport, never third-party accounts."""
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -108,11 +109,11 @@ def test_woo_refuses_non_lab_targets_and_never_blind_retries():
             raise httpx.ReadTimeout("Timeout")
         if r.url.params["rest_route"] == "/":
             return httpx.Response(200, json={"name": "TradeCore Local Lab"})
-        return httpx.Response(200, json={"sku": "WC-001", "name": "Vector Cable 01"})
+        return httpx.Response(200, json={"sku": "WC-001", "name": "Vector Cable 01", "regular_price": "410"})
 
     with LocalWoo("http://127.0.0.1:8404", "lab", "unused", transport=httpx.MockTransport(handler)) as adapter:
         with pytest.raises(AdapterError):
-            adapter.set_price(1, "250.40")
+            adapter.set_price(1, "250.40", expected=Decimal("410"))
     assert attempts == [{"regular_price": "250.40"}]
 
 
@@ -156,3 +157,70 @@ def test_yookassa_test_only_checks_provider_response(admin, monkeypatch):
     assert admin.post(url, json=body).json()["status"] == "verified"
     assert admin.post(url, json=body).json()["duplicate"]
     assert methods == ["GET", "GET"]
+
+
+def test_woo_local_price_rechecks_stale_value_before_put():
+    def handler(request):
+        assert request.method == "GET"
+        if request.url.params["rest_route"] == "/":
+            return httpx.Response(200, json={"name": "TradeCore Local Lab"})
+        return httpx.Response(200, json={"sku": "WC-001", "name": "Vector Cable 01", "regular_price": "451"})
+
+    with LocalWoo("http://127.0.0.1:8404", "lab", "unused", transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(AdapterError, match="price changed"):
+            client.set_price(1, "449.90", expected=Decimal("410"))
+
+
+def test_woo_replay_preserves_product_version_and_history(admin):
+    from api.db import connect, record
+    from scripts.woo_exchange import run
+
+    products = [
+        {
+            "id": n,
+            "sku": f"WC-{n:03}",
+            "name": f"Vector Cable {n:02}",
+            "manage_stock": True,
+            "stock_quantity": 10 + n,
+            "regular_price": str(400 + n * 10),
+            "date_modified_gmt": "2026-12-15T11:00:00",
+        }
+        for n in range(1, 11)
+    ]
+    orders = [
+        {
+            "id": p["id"],
+            "created_via": "tradecore-lab",
+            "status": "pending",
+            "currency": "RUB",
+            "line_items": [{"product_id": p["id"], "quantity": 1, "price": p["regular_price"]}],
+            "total": p["regular_price"],
+        }
+        for p in products[:3]
+    ]
+    writes = []
+
+    def handler(request):
+        route = request.url.params["rest_route"]
+        if route == "/":
+            return httpx.Response(200, json={"name": "TradeCore Local Lab"})
+        if route == "/wc/v3/products":
+            return httpx.Response(200, json=products)
+        if route == "/wc/v3/orders":
+            return httpx.Response(200, json=orders)
+        assert route == "/wc/v3/products/1"
+        if request.method == "PUT":
+            writes.append(json.loads(request.content))
+            products[0]["regular_price"] = writes[-1]["regular_price"]
+        return httpx.Response(200, json=products[0])
+
+    with LocalWoo("http://127.0.0.1:8404", "lab", "unused", transport=httpx.MockTransport(handler)) as client:
+        first = run(client, Decimal("449.90"))
+        replay = run(client, Decimal("449.90"))
+    assert first["write"] and not replay["write"]
+    assert first["local_version_after"] == first["local_version_before"] + 1
+    assert replay["local_version_before"] == replay["local_version_after"] == first["local_version_after"]
+    assert replay["inserted_orders"] == replay["inserted_products"] == 0
+    assert writes == [{"regular_price": "449.90"}]
+    with connect() as db:
+        assert record(db, "SELECT count(*) AS n FROM price_history WHERE sku='WC-001'")["n"] == 2

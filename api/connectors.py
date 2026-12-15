@@ -5,6 +5,7 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -232,11 +233,17 @@ class LocalWoo(WooCommerce):
         ):
             raise AdapterError("Not the local lab")
 
-    def set_price(self, pid: int, price: str) -> dict:
+    def set_price(self, pid: int, price: str, *, expected: Decimal) -> dict:
         self.verify()
         product = self.product(pid)
         if product["sku"] != "WC-001" or product["name"] != "Vector Cable 01":
             raise AdapterError("Only the WC-001 synthetic fixture may be updated")
+        try:
+            current = Decimal(str(product.get("regular_price")))
+        except InvalidOperation as error:
+            raise AdapterError("Missing or invalid Woo price") from error
+        if not current.is_finite() or current != expected:
+            raise AdapterError("Woo price changed since preview; reconcile before writing")
         return self.request(
             "PUT", "/", params={"rest_route": f"/wc/v3/products/{pid}"}, json={"regular_price": price}
         )

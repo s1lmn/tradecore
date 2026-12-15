@@ -12,7 +12,7 @@ import openpyxl
 from fastapi import HTTPException
 from pydantic import Field
 
-from .db import DB, audit, money, record, records, require
+from .db import DB, audit, digest, money, record, records, require
 from .orders import receipt
 from .schemas import SKU, Model, Money, Move, PositiveMoney, Purchase, Quote
 
@@ -133,18 +133,19 @@ def preview(db: DB, q: Quote) -> dict:
 
 
 def create_purchase(db: DB, actor: str, q: Purchase) -> dict:
-    record(db, "SELECT sku FROM product WHERE sku=%s FOR UPDATE", (q.sku,))
+    # Serialize retries even if two clients accidentally choose the same key
+    # for different SKUs. A product row lock alone cannot cover that case.
+    db.execute("SELECT pg_advisory_xact_lock(440406, hashtext(%s))", (q.request_key,))
+    fingerprint = digest(q.model_dump_json())
     existing = db.execute(
-        """SELECT p.id,p.status,l.offer_id,p.warehouse FROM purchase_order p JOIN purchase_line l
-       ON l.purchase_id=p.id WHERE request_key=%s""",
+        "SELECT id,status,request_fingerprint FROM purchase_order WHERE request_key=%s",
         (q.request_key,),
     ).fetchone()
     if existing:
-        require(
-            (existing["offer_id"], existing["warehouse"]) == (q.offer_id, q.warehouse),
-            "Этот ключ уже использован",
-        )
-        return existing
+        require(existing["request_fingerprint"], "Закупка старой версии: сверьте заявку по номеру")
+        require(existing["request_fingerprint"] == fingerprint, "Этот ключ уже использован для другой закупки")
+        return {"id": existing["id"], "status": existing["status"]}
+    record(db, "SELECT sku FROM product WHERE sku=%s FOR UPDATE", (q.sku,))
     result = preview(db, q)
     require(result["need"] > 0, "Потребность уже закрыта")
     offer = next((r for r in result["offers"] if r["id"] == q.offer_id), None)
@@ -155,9 +156,9 @@ def create_purchase(db: DB, actor: str, q: Purchase) -> dict:
     )
     purchase = record(
         db,
-        """INSERT INTO purchase_order(supplier_id,warehouse,created_by,request_key)
-          VALUES(%s,%s,%s,%s) RETURNING id,status""",
-        (offer["supplier_id"], q.warehouse, actor, q.request_key),
+        """INSERT INTO purchase_order(supplier_id,warehouse,created_by,request_key,request_fingerprint)
+          VALUES(%s,%s,%s,%s,%s) RETURNING id,status""",
+        (offer["supplier_id"], q.warehouse, actor, q.request_key, fingerprint),
     )
     db.execute(
         "INSERT INTO purchase_line VALUES(%s,%s,%s,%s,%s,%s)",

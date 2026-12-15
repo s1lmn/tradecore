@@ -325,3 +325,35 @@ def test_admin_only_confirmed_demo_reset(admin):
     assert post(admin, "/demo/reset", {"confirmation": "СБРОС ДЕМО"}) == {"reset": True}
     assert admin.get("/session").status_code == 401
     assert count("sales_order") == 500 and ledger()["available"] == 1
+
+
+def test_purchase_key_covers_request_even_below_minimum(admin):
+    body = {"sku": "VT-001", "warehouse": "N", "as_of": "2026-12-14", "quantity": 1}
+    offers = post(admin, "/purchase-orders/preview", body)["offers"]
+    offer = next(row for row in offers if row["moq"] == 12)
+    draft = dict(body, request_key="manual-order-1", offer_id=offer["id"])
+    purchase = post(admin, "/purchase-orders", draft)
+    assert post(admin, "/purchase-orders", draft) == purchase
+    for change in ({"quantity": 2}, {"quantity": None}, {"as_of": "2026-12-15"}, {"sku": "VT-002"}):
+        assert admin.post("/purchase-orders", json={**draft, **change}).status_code == 409
+    with connect() as db:
+        db.execute("UPDATE purchase_order SET request_fingerprint=NULL WHERE id=%s", (purchase["id"],))
+    assert admin.post("/purchase-orders", json=draft).status_code == 409
+
+
+def test_purchase_concurrent_key_collision_across_skus(admin):
+    barrier = Barrier(2)
+
+    def draft(sku):
+        with login("operator") as operator:
+            body = {"sku": sku, "warehouse": "N", "as_of": "2026-12-14", "quantity": 2}
+            offer = post(operator, "/purchase-orders/preview", body)["offers"][0]
+            barrier.wait(timeout=10)
+            payload = dict(body, request_key="joined-request-1", offer_id=offer["id"])
+            return operator.post("/purchase-orders", json=payload).status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(draft, ("VT-001", "VT-002"))) == [200, 409]
+    with connect() as db:
+        sql = "SELECT count(*) AS n FROM purchase_order WHERE request_key='joined-request-1'"
+        assert record(db, sql)["n"] == 1
